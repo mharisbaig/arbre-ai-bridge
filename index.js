@@ -544,6 +544,7 @@ wss.on('connection', (ws, req) => {
   let abort = new AbortController();
   let queue = Promise.resolve();
   let partialPrompt = '';
+  let ending = false;
 
   const sendText = (token, last = false) => {
     if (ws.readyState === ws.OPEN) ws.send(JSON.stringify({ type: 'text', token, last }));
@@ -553,6 +554,7 @@ wss.on('connection', (ws, req) => {
   const answer = async (text, signal) => {
     let held = '';
     let spoken = 0;
+    let said = '';
     let goodbye = false;
 
     const speak = (delta) => {
@@ -566,13 +568,15 @@ wss.on('connection', (ws, req) => {
       const keep = i !== -1 && GOODBYE_MARKER.startsWith(held.slice(i)) ? held.slice(i) : '';
       const out = held.slice(0, held.length - keep.length);
       held = keep;
-      if (out) { spoken += out.length; sendText(out); }
+      if (out) { spoken += out.length; said += out; sendText(out); }
     };
 
     if (!(await reply(call, text, speak, signal))) return;
     sendText(held, true);
+    console.log(`[ArbreBridge] 🤖 Agent: "${said + held}"`);
 
     if (goodbye) {
+      ending = true;
       // Give the voice time to finish the goodbye before the call drops.
       const delay = Math.max(3500, spoken * 80);
       console.log(`[ArbreBridge] 🏁 Call conclusion detected! Ending call ${call.callSid} in ${delay}ms...`);
@@ -618,13 +622,15 @@ wss.on('connection', (ws, req) => {
         if (data.last === false) break;
         const text = partialPrompt;
         partialPrompt = '';
+        // The goodbye has been said: anything the caller adds must not restart it.
+        if (ending) break;
         console.log(`[ArbreBridge] 🎙️ Caller (${data.lang}): "${text}"`);
 
         // The caller spoke again: stop any reply still being generated, then answer in order.
         abort.abort();
         const mine = (abort = new AbortController());
         queue = queue
-          .then(() => (mine.signal.aborted ? undefined : answer(text, mine.signal)))
+          .then(() => (mine.signal.aborted || ending ? undefined : answer(text, mine.signal)))
           .catch((err) => {
             console.error('[ArbreBridge] Reply failed:', err.message);
             sendText('Sorry, I am having a technical problem. Please call again in a moment.', true);
