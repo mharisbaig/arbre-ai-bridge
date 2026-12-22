@@ -146,7 +146,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   // Optional admin key for the dashboard API
-  if (ADMIN_API_KEY && urlPath.startsWith('/api/') && !urlPath.startsWith('/api/recording-audio')
+  if (ADMIN_API_KEY && /^(\/api)?\/(trigger-call|recordings|calls|training|tickets)(\/|$)/.test(urlPath)
       && req.headers.authorization !== `Bearer ${ADMIN_API_KEY}`) {
     res.writeHead(401, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ success: false, message: 'Unauthorized.' }));
