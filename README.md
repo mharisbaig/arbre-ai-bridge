@@ -1,111 +1,98 @@
-# Arbre AI Bridge — Gemini Live API WebSocket Server
+# Arbre AI Bridge — Claude Voice Agent on Twilio Conversation Relay
 
-This Node.js server bridges **Twilio Media Streams** with **Google Gemini Live API** to power
-real-time AI voice calls for Arbre IT Solutions.
+This Node.js server is the AI phone agent for **Arbre IT Solutions** (Karachi, Pakistan). Callers
+phone a Twilio number and talk to an assistant that answers questions about IT services in Urdu or
+English, and logs a callback ticket when the caller needs a specialist.
 
 ## How It Works
 
 ```
-Phone Call → Twilio → Firebase Webhook → TwiML → wss://your-render-url/media
+Phone Call → Twilio number → POST /twiml/incoming → TwiML <ConversationRelay>
                                                            ↓
-                                              [This Server — AI Bridge]
+                       Twilio speech-to-text → wss://your-host/relay (this server)
                                                            ↓
-                                                 Gemini Live API
+                                                    Claude (streamed text)
                                                            ↓
-                                              Voice response → Twilio → Caller
+                       Twilio text-to-speech ← text tokens ← this server
 ```
 
-## Audio Pipeline
+- **`index.js`** — HTTP webhooks, dashboard API and the `/relay` WebSocket.
+- **`agent.js`** — system prompt, knowledge base, the `create_ticket` tool and the Claude reply loop.
 
-| Stage | Format | Rate |
-|-------|--------|------|
-| Twilio → Server | μ-law (G.711) | 8 kHz |
-| Server → Gemini | PCM 16-bit LE | 16 kHz |
-| Gemini → Server | PCM 16-bit LE | 24 kHz |
-| Server → Twilio | μ-law (G.711) | 8 kHz |
+## What Changed in v2 (December 2026)
 
-## Deploy to Render.com (Free)
+Version 1 (August 2026) bridged raw Twilio Media Streams audio to the Gemini Live API. Version 2,
+built for the Twilio Voice AI Hackathon, replaces that voice engine:
 
-### Step 1: Push to GitHub
-Make sure your project (or just the `server/ai-bridge/` folder) is on GitHub.
+| Area | v1 | v2 |
+|------|----|----|
+| Twilio integration | Media Streams (raw μ-law audio) | Conversation Relay (text in, text out) |
+| AI model | Gemini Live (speech-to-speech) | Claude (streamed text) |
+| Audio handling | Hand-written μ-law/PCM codecs and resampling | Removed: Twilio handles STT and TTS |
+| Barge-in | Clear the Twilio audio queue | Abort the in-flight Claude reply on `interrupt` |
+| Call outcome | None | `create_ticket` tool logs callback requests, served at `/api/tickets` |
+| Webhook security | None | `X-Twilio-Signature` check, one-time token on the WebSocket |
+| TwiML | Customer name interpolated unescaped | XML-escaped |
 
-### Step 2: Create Render Web Service
-1. Go to [render.com](https://render.com) → **New** → **Web Service**
-2. Connect your GitHub repo
-3. Set **Root Directory** to `server/ai-bridge`
-4. Build Command: `npm install`
-5. Start Command: `node index.js`
+Unchanged: the dashboard API (`/api/calls`, `/api/recordings`, `/api/recording-audio`,
+`/api/recordings/start`, `/api/trigger-call`, `/api/training`, `/api/training/update`), call
+recording, the editable greeting, FAQs and objection handling, and the `[GOODBYE]` call-drop rule.
 
-### Step 3: Set Environment Variables
-In Render Dashboard → **Environment**:
-```
-GEMINI_API_KEY = your_gemini_api_key_from_aistudio.google.com
-GEMINI_MODEL   = gemini-live-2.5-flash-preview
-```
-
-### Step 4: Deploy
-Click **Deploy** — your WebSocket URL will be:
-```
-wss://arbre-ai-bridge.onrender.com/media
-```
-
-## Configure Firebase Function (Twilio Webhook)
-
-After deploying to Render, update your Firebase Function environment to use the new WebSocket URL:
+## Run Locally
 
 ```bash
-# In your project root:
-firebase functions:config:set twilio.stream_url="wss://arbre-ai-bridge.onrender.com/media"
-firebase deploy --only functions
-```
-
-Or set the `TWILIO_STREAM_URL` environment variable in Firebase Console:
-- Firebase Console → Functions → `twilioVoiceCall` → Environment variables
-- Add: `TWILIO_STREAM_URL = wss://arbre-ai-bridge.onrender.com/media`
-
-## Configure Twilio Console
-
-1. Go to [Twilio Console](https://console.twilio.com) → Phone Numbers
-2. Select **+16056277176**
-3. Under **Voice & Fax → A CALL COMES IN**:
-   - Type: **Webhook**
-   - URL: `https://us-central1-arbre-fd916.cloudfunctions.net/twilioVoiceCall`
-   - Method: **HTTP POST**
-4. Click **Save**
-
-## Run Locally for Testing
-
-```bash
-cd server/ai-bridge
 cp .env.example .env
-# Edit .env and add your GEMINI_API_KEY
+# Edit .env: ANTHROPIC_API_KEY and the Twilio values
 npm install
 npm start
 ```
 
-Then use [ngrok](https://ngrok.com) to expose port 8080:
-```bash
-ngrok http 8080
-# Update Twilio webhook to your ngrok URL
-```
+Expose port 8080 with a tunnel (for example `ngrok http 8080`) and point the Twilio number at it.
 
-## Health Check
+## Configure Twilio
 
-```
-GET https://arbre-ai-bridge.onrender.com/health
-→ { "status": "ok", "service": "arbre-ai-bridge", "model": "gemini-live-2.5-flash-preview" }
-```
+1. [Twilio Console](https://console.twilio.com) → Phone Numbers → your number
+2. Under **Voice → A call comes in**: Webhook, `https://your-host/twiml/incoming`, HTTP POST
+3. Save
 
-## Voice Customization
+Conversation Relay needs an upgraded (non-trial) Twilio account.
 
-Edit the `ARBRE_SYSTEM_PROMPT` in `index.js` to change the AI assistant's personality.
-Available Gemini voices: `Puck`, `Charon`, `Kore`, `Fenrir`, `Aoede` (current).
+## Deploy to Render.com
 
-## ⚠️ Free Tier Cold Starts
+1. [render.com](https://render.com) → **New** → **Web Service**, connect this repo
+2. Build Command: `npm install`, Start Command: `node index.js`
+3. Set the environment variables listed in `.env.example`
 
-Render.com free tier spins down after 15 minutes of inactivity.
-The **first call** after inactivity may experience a 30–60 second delay.
+## Environment Variables
 
-To fix this:
-- Upgrade to Render **Starter plan** ($7/month) for always-on service
-- Or use a free keep-alive service like [cron-job.org](https://cron-job.org) to ping `/health` every 10 minutes
+| Variable | Required | Purpose |
+|----------|----------|---------|
+| `ANTHROPIC_API_KEY` | Yes | Claude API key |
+| `TWILIO_ACCOUNT_SID` | Yes | Outbound calls, call log, recordings |
+| `TWILIO_AUTH_TOKEN` | Yes | Same, plus verifying webhook signatures |
+| `TWILIO_PHONE_NUMBER` | Yes | Caller ID for outbound calls |
+| `CLAUDE_MODEL` | No | Defaults to `claude-opus-5-6` |
+| `CALL_LANGUAGE` | No | Defaults to `multi` (detect the caller's language) |
+| `ADMIN_API_KEY` | No | When set, `/api/*` requires `Authorization: Bearer <key>` |
+
+## Endpoints
+
+| Endpoint | Purpose |
+|----------|---------|
+| `GET /health` | Health check |
+| `POST /twiml/incoming` | Twilio webhook for incoming calls |
+| `POST /twiml/outbound?customerName=&topic=` | TwiML for outbound calls placed with a `Url` |
+| `WS /relay` | Conversation Relay WebSocket |
+| `POST /api/trigger-call` | Place an outbound AI call |
+| `GET /api/calls`, `GET /api/recordings` | Call log and recordings from Twilio |
+| `GET /api/tickets` | Callback tickets the agent created |
+| `GET /api/training`, `POST /api/training/update` | Greeting, prompt, FAQs, objections |
+
+## Customising the Agent
+
+Edit the greeting, system prompt, FAQs and objection responses from the admin dashboard, or change
+the defaults in `agent.js`. Training data and tickets are held in memory and reset on restart.
+
+## License
+
+MIT
