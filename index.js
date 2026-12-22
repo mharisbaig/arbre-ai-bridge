@@ -13,6 +13,7 @@ import 'dotenv/config';
 import { WebSocketServer } from 'ws';
 import http from 'http';
 import { createHmac, randomUUID, timingSafeEqual } from 'crypto';
+import { isFirebaseAdmin } from './admin-auth.js';
 import { MODEL, agentTrainingConfig, buildFullSystemInstruction, reply, tickets } from './agent.js';
 
 // ─── Configuration ────────────────────────────────────────────────────────────
@@ -20,7 +21,8 @@ import { MODEL, agentTrainingConfig, buildFullSystemInstruction, reply, tickets 
 const PORT = parseInt(process.env.PORT || '8080', 10);
 // "multi" lets Twilio detect the caller's language (Deepgram + ElevenLabs).
 const CALL_LANGUAGE = process.env.CALL_LANGUAGE || 'multi';
-// Optional: when set, every /api/* request must send "Authorization: Bearer <key>".
+// Optional: when set, every /api/* request must send "Authorization: Bearer <key>",
+// or the Firebase ID token of the dashboard admin (see admin-auth.js).
 const ADMIN_API_KEY = process.env.ADMIN_API_KEY;
 
 if (!process.env.TWILIO_AUTH_TOKEN) {
@@ -146,8 +148,9 @@ const server = http.createServer(async (req, res) => {
   }
 
   // Optional admin key for the dashboard API
+  const bearer = String(req.headers.authorization || '').replace(/^Bearer /, '');
   if (ADMIN_API_KEY && /^(\/api)?\/(trigger-call|recordings|calls|training|tickets)(\/|$)/.test(urlPath)
-      && req.headers.authorization !== `Bearer ${ADMIN_API_KEY}`) {
+      && bearer !== ADMIN_API_KEY && !(await isFirebaseAdmin(bearer))) {
     res.writeHead(401, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ success: false, message: 'Unauthorized.' }));
     return;

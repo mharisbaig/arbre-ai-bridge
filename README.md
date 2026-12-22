@@ -74,6 +74,7 @@ Conversation Relay needs an upgraded (non-trial) Twilio account.
 | `CLAUDE_MODEL` | No | Defaults to `claude-opus-5-6` |
 | `CALL_LANGUAGE` | No | Defaults to `multi` (detect the caller's language) |
 | `ADMIN_API_KEY` | No | When set, `/api/*` requires `Authorization: Bearer <key>` |
+| `FIREBASE_PROJECT_ID`, `ADMIN_EMAIL` | No | When both are set, `/api/*` also accepts the Firebase ID token of that admin user in place of the key |
 
 ## Endpoints
 
