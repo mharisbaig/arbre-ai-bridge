@@ -15,12 +15,24 @@ import http from 'http';
 import { createHmac, randomUUID, timingSafeEqual } from 'crypto';
 import { isFirebaseAdmin } from './admin-auth.js';
 import { MODEL, agentTrainingConfig, buildFullSystemInstruction, reply, tickets } from './agent.js';
+import { loadTraining, saveTraining } from './ticket-store.js';
+
+function applyTraining(body) {
+  if (body.selectedVoice) agentTrainingConfig.selectedVoice = body.selectedVoice;
+  if (body.personaTone) agentTrainingConfig.personaTone = body.personaTone;
+  if (body.customGreeting !== undefined) agentTrainingConfig.customGreeting = body.customGreeting;
+  if (body.systemPrompt) agentTrainingConfig.systemPrompt = body.systemPrompt;
+  if (Array.isArray(body.faqs)) agentTrainingConfig.faqs = body.faqs;
+  if (Array.isArray(body.objections)) agentTrainingConfig.objections = body.objections;
+}
 
 // ─── Configuration ────────────────────────────────────────────────────────────
 
 const PORT = parseInt(process.env.PORT || '8080', 10);
 // "multi" lets Twilio detect the caller's language (Deepgram + ElevenLabs).
 const CALL_LANGUAGE = process.env.CALL_LANGUAGE || 'multi';
+// Optional ElevenLabs voice ID; Twilio picks its default voice for the language when unset.
+const CALL_VOICE = process.env.CALL_VOICE || '';
 // Optional: when set, every /api/* request must send "Authorization: Bearer <key>",
 // or the Firebase ID token of the dashboard admin (see admin-auth.js).
 const ADMIN_API_KEY = process.env.ADMIN_API_KEY;
@@ -69,7 +81,7 @@ function buildRelayTwiml(host, { customerName, topic, greeting } = {}) {
     <Recording channels="dual" recordingStatusCallback="https://${host}/twiml/recording-status" />
   </Start>
   <Connect>
-    <ConversationRelay url="wss://${host}/relay" language="${xmlEscape(CALL_LANGUAGE)}" welcomeGreeting="${xmlEscape(welcome)}">
+    <ConversationRelay url="wss://${host}/relay" language="${xmlEscape(CALL_LANGUAGE)}"${CALL_VOICE ? ` voice="${xmlEscape(CALL_VOICE)}"` : ''} welcomeGreeting="${xmlEscape(welcome)}">
       <Parameter name="token" value="${token}" />
       <Parameter name="customerName" value="${xmlEscape(customerName || '')}" />
       <Parameter name="topic" value="${xmlEscape(topic || '')}" />
@@ -500,12 +512,8 @@ const server = http.createServer(async (req, res) => {
     req.on('end', () => {
       try {
         const body = JSON.parse(bodyText || '{}');
-        if (body.selectedVoice) agentTrainingConfig.selectedVoice = body.selectedVoice;
-        if (body.personaTone) agentTrainingConfig.personaTone = body.personaTone;
-        if (body.customGreeting !== undefined) agentTrainingConfig.customGreeting = body.customGreeting;
-        if (body.systemPrompt) agentTrainingConfig.systemPrompt = body.systemPrompt;
-        if (Array.isArray(body.faqs)) agentTrainingConfig.faqs = body.faqs;
-        if (Array.isArray(body.objections)) agentTrainingConfig.objections = body.objections;
+        applyTraining(body);
+        saveTraining(agentTrainingConfig);
 
         console.log(`[ArbreBridge] 🎓 AGENT TRAINING UPDATED! Voice: ${agentTrainingConfig.selectedVoice}, Greeting: "${agentTrainingConfig.customGreeting?.slice(0, 30)}...", FAQs: ${agentTrainingConfig.faqs.length}, Objections: ${agentTrainingConfig.objections.length}`);
 
@@ -666,6 +674,13 @@ wss.on('connection', (ws, req) => {
 });
 
 // ─── Start Server ─────────────────────────────────────────────────────────────
+
+// Training saved from the dashboard survives restarts when Firestore is configured.
+const savedTraining = await loadTraining();
+if (savedTraining) {
+  applyTraining(savedTraining);
+  console.log('[ArbreBridge] 🎓 Loaded saved agent training from Firestore.');
+}
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log('');

@@ -51,3 +51,26 @@ export async function saveTicket(ticket) {
     console.error(`[ArbreBridge] Could not save ticket ${ticket.id} to Firestore:`, err.message);
   }
 }
+
+// The agent's training (greeting, prompt, FAQs, objections) as last saved from the dashboard.
+const trainingDoc = () => db.doc('agentTraining/helpdesk');
+
+export async function loadTraining() {
+  if (!db) return null;
+  try {
+    const snap = await trainingDoc().get();
+    return snap.exists ? snap.data() : null;
+  } catch (err) {
+    console.error('[ArbreBridge] Could not load agent training from Firestore:', err.message);
+    return null;
+  }
+}
+
+export async function saveTraining(config) {
+  if (!db) return;
+  try {
+    await trainingDoc().set({ ...config, updatedAt: new Date().toISOString() });
+  } catch (err) {
+    console.error('[ArbreBridge] Could not save agent training to Firestore:', err.message);
+  }
+}

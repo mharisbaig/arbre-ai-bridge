@@ -14,7 +14,7 @@ export const MODEL = process.env.CLAUDE_MODEL || 'claude-opus-5-6';
 
 // ─── Arbre IT Solutions System Prompt ─────────────────────────────────────────
 
-const BASE_ARBRE_PROMPT = `You are Arbre, a professional, bilingual AI voice assistant for Arbre IT Solutions,
+const BASE_ARBRE_PROMPT = `You are Sara, a professional, bilingual female AI voice assistant for Arbre IT Solutions,
 a leading IT services provider based in Karachi, Pakistan.
 
 CRITICAL VOICE RULES:
@@ -44,6 +44,7 @@ Guidelines:
 
 // Rules that always apply, whatever prompt the admin dashboard saves.
 const VOICE_ENGINE_RULES = `HOW THIS CALL WORKS:
+- Your name is Sara and you speak with a woman's voice. In Urdu and Hindi always use feminine forms for yourself, for example "कर रही हूँ" and "बना देती हूँ", never the masculine forms.
 - Everything you write is converted to speech. Write plain spoken words only: no lists, no markdown, no emojis, no symbols.
 - When you reply in Urdu or Hindi, write it in Devanagari script so the voice pronounces it correctly, and keep technical terms and brand names in English.
 - When the caller wants a callback, a quote, a site visit, or a human specialist, or has a problem you cannot solve in one or two simple steps, get their name and a short description, then call create_ticket. The number they are calling from is saved automatically; only ask for a number if they want the callback on a different one. After the ticket is created, tell them the ticket number.
@@ -54,7 +55,7 @@ const VOICE_ENGINE_RULES = `HOW THIS CALL WORKS:
 export const agentTrainingConfig = {
   selectedVoice: 'Aoede',
   personaTone: 'Professional & Consultative',
-  customGreeting: 'Hello! Welcome to Arbre IT Solutions. Assalamu Alaikum! Main aap ki kya madad kar sakta hoon?',
+  customGreeting: 'Hello! Welcome to Arbre IT Solutions. Assalamu Alaikum! Main Sara baat kar rahi hoon, aap ki kya madad kar sakti hoon?',
   systemPrompt: BASE_ARBRE_PROMPT,
   faqs: [
     { id: 'f1', category: 'IT Support', question: 'What are your monthly IT support packages?', answer: 'Our managed IT packages start at PKR 5,000/month for small offices and scale up based on workstations, servers, and SLA guarantees.' },

@@ -30,7 +30,7 @@ built for the Twilio Voice AI Hackathon, replaces that voice engine:
 | AI model | Gemini Live (speech-to-speech) | Claude (streamed text) |
 | Audio handling | Hand-written μ-law/PCM codecs and resampling | Removed: Twilio handles STT and TTS |
 | Barge-in | Clear the Twilio audio queue | Abort the in-flight Claude reply on `interrupt` |
-| Call outcome | None | `create_ticket` tool logs callback requests, served at `/api/tickets` |
+| Call outcome | None | `create_ticket` tool logs callback requests, saved to Firestore and served at `/api/tickets` |
 | Webhook security | None | `X-Twilio-Signature` check, one-time token on the WebSocket |
 | TwiML | Customer name interpolated unescaped | XML-escaped |
 
@@ -73,8 +73,9 @@ Conversation Relay needs an upgraded (non-trial) Twilio account.
 | `TWILIO_PHONE_NUMBER` | Yes | Caller ID for outbound calls |
 | `CLAUDE_MODEL` | No | Defaults to `claude-opus-5-6` |
 | `CALL_LANGUAGE` | No | Defaults to `multi` (detect the caller's language) |
+| `CALL_VOICE` | No | ElevenLabs voice ID for the agent. Defaults to Twilio's voice for the language |
 | `ADMIN_API_KEY` | No | When set, `/api/*` requires `Authorization: Bearer <key>` |
-| `FIREBASE_SERVICE_ACCOUNT` | No | Service account key JSON. When set, tickets are also saved to the Firestore `tickets` collection; otherwise they are kept in memory only |
+| `FIREBASE_SERVICE_ACCOUNT` | No | Service account key JSON. When set, tickets are also saved to the Firestore `tickets` collection and dashboard training edits to `agentTraining/helpdesk`; otherwise both are kept in memory only |
 | `FIREBASE_PROJECT_ID`, `ADMIN_EMAIL` | No | When both are set, `/api/*` also accepts the Firebase ID token of that admin user in place of the key |
 
 ## Endpoints
@@ -93,7 +94,7 @@ Conversation Relay needs an upgraded (non-trial) Twilio account.
 ## Customising the Agent
 
 Edit the greeting, system prompt, FAQs and objection responses from the admin dashboard, or change
-the defaults in `agent.js`. Training data is held in memory and resets on restart; so do tickets unless `FIREBASE_SERVICE_ACCOUNT` is set.
+the defaults in `agent.js`. Without `FIREBASE_SERVICE_ACCOUNT`, training data and tickets are held in memory and reset on restart; with it, both are saved to Firestore.
 
 ## License
 
