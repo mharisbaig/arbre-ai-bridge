@@ -74,6 +74,7 @@ Conversation Relay needs an upgraded (non-trial) Twilio account.
 | `CLAUDE_MODEL` | No | Defaults to `claude-opus-5-6` |
 | `CALL_LANGUAGE` | No | Defaults to `multi` (detect the caller's language) |
 | `ADMIN_API_KEY` | No | When set, `/api/*` requires `Authorization: Bearer <key>` |
+| `FIREBASE_SERVICE_ACCOUNT` | No | Service account key JSON. When set, tickets are also saved to the Firestore `tickets` collection; otherwise they are kept in memory only |
 | `FIREBASE_PROJECT_ID`, `ADMIN_EMAIL` | No | When both are set, `/api/*` also accepts the Firebase ID token of that admin user in place of the key |
 
 ## Endpoints
@@ -92,7 +93,7 @@ Conversation Relay needs an upgraded (non-trial) Twilio account.
 ## Customising the Agent
 
 Edit the greeting, system prompt, FAQs and objection responses from the admin dashboard, or change
-the defaults in `agent.js`. Training data and tickets are held in memory and reset on restart.
+the defaults in `agent.js`. Training data is held in memory and resets on restart; so do tickets unless `FIREBASE_SERVICE_ACCOUNT` is set.
 
 ## License
 

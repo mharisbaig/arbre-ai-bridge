@@ -7,6 +7,7 @@
 
 import 'dotenv/config';
 import Anthropic from '@anthropic-ai/sdk';
+import { saveTicket } from './ticket-store.js';
 
 const client = new Anthropic();
 export const MODEL = process.env.CLAUDE_MODEL || 'claude-opus-5-6';
@@ -100,6 +101,7 @@ export function buildFullSystemInstruction(topic, customerName, greeting) {
 // ─── Callback Tickets ─────────────────────────────────────────────────────────
 
 // Kept in memory (Render's free disk is not persistent) and served at /api/tickets.
+// ticket-store.js also writes each one to Firestore when a service account is configured.
 export const tickets = [];
 
 const tools = [
@@ -138,6 +140,7 @@ function createTicket(call, input) {
     createdAt: new Date().toISOString(),
   };
   tickets.unshift(ticket);
+  saveTicket(ticket);
   console.log(`[ArbreBridge] 🎫 TICKET CREATED: ${JSON.stringify(ticket)}`);
   return `Ticket ${ticket.id} created. Read the number to the caller digit by digit.`;
 }
