@@ -142,7 +142,7 @@ function createTicket(call, input) {
   tickets.unshift(ticket);
   saveTicket(ticket);
   console.log(`[ArbreBridge] 🎫 TICKET CREATED: ${JSON.stringify(ticket)}`);
-  return `Ticket ${ticket.id} created. Read the number to the caller digit by digit.`;
+  return `Ticket ${ticket.id} created. Read the number to the caller digit by digit. Always say the digit 0 as "zero", in every language and every time you repeat the number.`;
 }
 
 // ─── Reply Loop ───────────────────────────────────────────────────────────────
